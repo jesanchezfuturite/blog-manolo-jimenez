@@ -12,7 +12,8 @@
  * - Contenido: convierte el HTML (párrafos, cursivas, negritas, enlaces, saltos de línea) al editor
  *   de Payload. Quita el primer párrafo si repite el titular y los párrafos vacíos.
  * - Fotos: la destacada va como "Imagen principal"; las demás fotos del texto se suben a Medios y
- *   quedan como bloques "Media" en el mismo lugar donde estaban.
+ *   quedan como bloques "Media" en el mismo lugar donde estaban. Se optimizan antes de subir
+ *   (máx. 1600 px de ancho, WebP calidad 80; ver `optimizeImage`).
  * - Extracto: el de WordPress, sin el titular repetido al inicio.
  *
  * Se puede correr varias veces sin duplicar nada:
@@ -30,6 +31,7 @@ import path from 'path'
 
 import { JSDOM } from 'jsdom'
 import { getPayload, type Payload } from 'payload'
+import sharp from 'sharp'
 
 import config from '../src/payload.config'
 import { toSentenceCase } from './sentenceCase'
@@ -112,6 +114,19 @@ const fullSizeUrl = (img: HTMLImageElement): string => {
 // ---------------------------------------------------------------------------
 
 const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wp-import-'))
+
+/**
+ * Las fotos de WordPress llegan muy pesadas (hasta 2560 px y ~600 KB). Antes de subirlas se
+ * reducen a 1600 px de ancho como máximo (sin agrandar las chicas) y se guardan en WebP calidad 80:
+ * pesan alrededor de una cuarta parte y se ven igual en el sitio.
+ */
+const MAX_IMAGE_WIDTH = 1600
+const optimizeImage = (input: Buffer) =>
+  sharp(input)
+    .rotate() // respeta la orientación de las fotos tomadas con celular
+    .resize({ width: MAX_IMAGE_WIDTH, withoutEnlargement: true })
+    .webp({ quality: 80 })
+    .toBuffer()
 const mediaCache = new Map<string, number>()
 
 /** Sube la foto a Medios (o reutiliza la que ya tenga la misma URL de origen). */
@@ -133,8 +148,11 @@ const ensureMedia = async (payload: Payload, url: string, alt: string): Promise<
   try {
     const response = await fetch(url)
     if (!response.ok) throw new Error(`HTTP ${response.status}`)
-    const filePath = path.join(tmpDir, decodeURIComponent(path.basename(new URL(url).pathname)))
-    fs.writeFileSync(filePath, Buffer.from(await response.arrayBuffer()))
+    const original = Buffer.from(await response.arrayBuffer())
+    const name = decodeURIComponent(path.basename(new URL(url).pathname))
+    const optimizable = /\.(jpe?g|png|webp)$/i.test(name)
+    const filePath = path.join(tmpDir, optimizable ? name.replace(/\.[^.]+$/, '.webp') : name)
+    fs.writeFileSync(filePath, optimizable ? await optimizeImage(original) : original)
 
     const doc = await payload.create({
       collection: 'media',

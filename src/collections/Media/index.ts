@@ -10,7 +10,9 @@ import { fileURLToPath } from 'url'
 
 import { anyone } from '../../access/anyone'
 import { authenticated } from '../../access/authenticated'
+import { limitFileSize } from './hooks/limitFileSize'
 import { preventFileReplacement } from './hooks/preventFileReplacement'
+import { MAX_UPLOAD_MB } from './uploadLimits'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
@@ -29,10 +31,11 @@ export const Media: CollectionConfig = {
   admin: {
     group: 'Contenido',
     description:
+      `Peso máximo por foto: ${MAX_UPLOAD_MB} MB. ` +
       'Cada foto se comparte entre todas las secciones que la usan. Para cambiar la foto de una sola sección, sube un archivo nuevo desde esa sección; el archivo de una foto existente no se puede reemplazar.',
   },
   hooks: {
-    beforeOperation: [preventFileReplacement],
+    beforeOperation: [limitFileSize, preventFileReplacement],
   },
   folders: true,
   access: {
@@ -87,6 +90,11 @@ export const Media: CollectionConfig = {
     staticDir: path.resolve(dirname, '../../../public/media'),
     adminThumbnail: 'thumbnail',
     focalPoint: true,
+    // Toda foto que se sube se optimiza antes de guardarse: máx. 1600 px de ancho (las chicas no
+    // se agrandan) y formato WebP calidad 80. Una foto de celular de varios MB queda en ~100-300 KB.
+    // Igual que el importador de WordPress (scripts/import-wordpress.ts → optimizeImage).
+    resizeOptions: { width: 1600, withoutEnlargement: true },
+    formatOptions: { format: 'webp', options: { quality: 80 } },
     // Solo la miniatura del admin. El sitio no usa copias de otros tamaños: Next.js reduce cada
     // foto al vuelo a partir del original. Menos copias = menos archivos en Vercel Blob (el plan
     // gratuito limita las subidas al mes: cada copia cuenta como una).

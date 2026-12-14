@@ -216,7 +216,7 @@ export interface Post {
   _status?: ('draft' | 'published') | null;
 }
 /**
- * Cada foto se comparte entre todas las secciones que la usan. Para cambiar la foto de una sola sección, sube un archivo nuevo desde esa sección; el archivo de una foto existente no se puede reemplazar.
+ * Peso máximo por foto: 1 MB. Cada foto se comparte entre todas las secciones que la usan. Para cambiar la foto de una sola sección, sube un archivo nuevo desde esa sección; el archivo de una foto existente no se puede reemplazar.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "media".

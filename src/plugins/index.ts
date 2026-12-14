@@ -102,7 +102,9 @@ export const plugins: Plugin[] = [
     collections: { media: true },
     // Mismo esquema de base de datos en local y en producción (las migraciones coinciden)
     alwaysInsertFields: true,
-    // Las fotos suben directo del navegador a Blob: Vercel limita las peticiones a 4.5 MB
-    clientUploads: true,
+    // Sin subida directa del navegador a Blob (`clientUploads`): como el admin solo acepta fotos de
+    // hasta 1 MB (ver Media/hooks/limitFileSize), caben de sobra en el límite de 4.5 MB de Vercel.
+    // Así la foto pasa primero por el servidor: si se rechaza no llega a Blob, y si se acepta solo
+    // se guarda la versión optimizada (no el original pesado).
   }),
 ]

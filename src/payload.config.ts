@@ -35,6 +35,8 @@ export default buildConfig({
       logout: {
         Button: '@/components/LogoutButton#LogoutButton',
       },
+      // Avisa en cuanto eligen una foto de más de 1 MB, sin intentar subirla
+      providers: ['@/components/UploadSizeGuard#UploadSizeGuard'],
     },
     importMap: {
       baseDir: path.resolve(dirname),
